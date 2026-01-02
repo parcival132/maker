@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Estación Maker | Calama 3D</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root { --naranja: #ea580c; --oscuro: #0f172a; --gris: #1e293b; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--oscuro); color: white; margin: 0; overflow-x: hidden; }
+    .hero { height: 40vh; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; background: radial-gradient(circle,#253147 0%, #0f172a 100%); }
+    .hero h1 { font-size: 3rem; margin: 0; color: var(--naranja); text-transform:uppercase; letter-spacing:5px; }
+    .hero p { margin: 8px 0 0; opacity:0.9; }
+
+    .container { max-width:1000px; margin: -40px auto 50px; background:var(--gris); padding:20px; border-radius:16px; box-shadow:0 20px 40px rgba(0,0,0,0.5); border:1px solid #334155; }
+
+    #viewer-container { width:100%; height:420px; background:#000; border-radius:12px; position:relative; border:2px solid var(--naranja); overflow:hidden; }
+    #drop-zone { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:#94a3b8; pointer-events:none; font-size:1rem; }
+
+    .controls { display:grid; grid-template-columns: repeat(2,1fr); gap:16px; margin-top:18px; }
+    .card { background:var(--oscuro); padding:16px; border-radius:10px; border-left:5px solid var(--naranja); }
+    label { display:block; font-size:0.9rem; color:#cbd5e1; }
+    select, input[type="number"] { width:100%; padding:10px; margin-top:8px; border-radius:6px; border:none; background:#334155; color:white; }
+
+    .status { margin-top:12px; color:#94a3b8; font-size:0.9rem; text-align:center; }
+
+    .controls-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+    .result { text-align:center; padding:12px; border-radius:10px; background:#0b1220; }
+    .price { color:#4ade80; font-weight:700; font-size:1.3rem; }
+    .time { color:var(--naranja); font-weight:700; font-size:1.2rem; }
+
+    .links-hub { display:flex; justify-content:space-around; margin-top:24px; padding:12px; }
+    .link-card { text-decoration:none; color:white; background:#334155; padding:10px 16px; border-radius:8px; transition:all .2s; }
+    .link-card:hover { background:var(--naranja); transform:translateY(-4px); }
+
+    @media (max-width:720px) {
+      .controls, .controls-2 { grid-template-columns:1fr; }
+      .hero { height:30vh; }
+    }
+  </style>
+</head>
+
+<body>
+  <section class="hero">
+    <h1>ESTACIÓN MAKER</h1>
+    <p>Impresión 3D de alta velocidad en Calama — ZORRO EDITION | AD5X POWERED</p>
+  </section>
+
+  <div class="container">
+    <h2 style="text-align:center; margin-top:0;">Cotizador Inteligente STL</h2>
+
+    <div id="viewer-container" aria-label="visor-3d">
+      <div id="drop-zone">Arrastra tu archivo .STL aquí o haz clic dentro del área</div>
+      <!-- input tipo file se usará por JS, no es necesario mostrarlo -->
+      <input id="file-input" type="file" accept=".stl" style="display:none" />
+    </div>
+
+    <div class="controls">
+      <div class="card">
+        <label for="resistencia">Calidad / Resistencia</label>
+        <select id="resistencia">
+          <option value="1">Estándar (2 paredes)</option>
+          <option value="1.6">Reforzado (4 paredes)</option>
+          <option value="2.2">Industrial (6 paredes)</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <label for="material">Material</label>
+        <select id="material">
+          <!-- Valores por defecto de ejemplo: precio por gramo en CLP (ajusta según tu stock) -->
+          <option value="pla">PLA — $0.30/gram (densidad 1.24 g/cm³)</option>
+          <option value="petg">PETG — $0.45/gram (densidad 1.27 g/cm³)</option>
+        </select>
+        <div style="margin-top:8px; font-size:0.84rem; color:#94a3b8;">
+          Precio por gramo y densidad se manejan internamente; ajusta en el script si es necesario.
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-2">
+      <div class="result">
+        <div style="font-size:0.85rem; color:#94a3b8;">Tiempo Estimado</div>
+        <div id="res-tiempo" class="time">--</div>
+      </div>
+
+      <div class="result">
+        <div style="font-size:0.85rem; color:#94a3b8;">Precio Final</div>
+        <div id="res-precio" class="price">--</div>
+      </div>
+    </div>
+
+    <div class="status" id="status">Esperando archivo .STL</div>
+
+    <h3 style="margin-top:20px; text-align:center;">¿No tienes un diseño? Búscalo aquí:</h3>
+    <div class="links-hub">
+      <a class="link-card" href="https://makerworld.com" target="_blank" rel="noopener">Maker World</a>
+      <a class="link-card" href="https://printables.com" target="_blank" rel="noopener">Printables</a>
+      <a class="link-card" href="https://thingiverse.com" target="_blank" rel="noopener">Thingiverse</a>
+    </div>
+  </div>
+
+  <script>
+    // Configuración de materiales (ajusta precios a tu conveniencia)
+    const materials = {
+      pla: { pricePerGramCLP: 0.30, density_g_cm3: 1.24 },  // price por gramo CLP (ej: 0.30 CLP/g). Ajustar.
+      petg: { pricePerGramCLP: 0.45, density_g_cm3: 1.27 }
+    };
+
+    // Estado
+    let scene, camera, renderer, controls, mesh;
+    let currentVolume_mm3 = 0; // volumen real de la malla en mm^3
+
+    // Inicializar three.js
+    function init3D() {
+      const container = document.getElementById('viewer-container');
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+
+      const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+      dir.position.set(1, 1, 1);
+      scene.add(dir);
+      scene.add(new THREE.AmbientLight(0x404040));
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      camera.position.set(0, 0, 150);
+
+      window.addEventListener('resize', onWindowResize);
+      animate();
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewer-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+
+    // Drag & drop y selección
+    const viewer = document.getElementById('viewer-container');
+    const statusEl = document.getElementById('status');
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    viewer.addEventListener('click', () => fileInput.click());
+
+    viewer.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.style.color = '#fff';
+      dropZone.style.background = 'rgba(255,255,255,0.02)';
+    });
+    viewer.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dropZone.style.color = '#94a3b8';
+      dropZone.style.background = 'transparent';
+    });
+    viewer.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.style.color = '#94a3b8';
+      dropZone.style.background = 'transparent';
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener('change', (ev) => {
+      const file = ev.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    function handleFile(file) {
+      if (!file.name.toLowerCase().endsWith('.stl')) {
+        statusEl.innerText = 'Archivo no válido: sube un .STL';
+        return;
+      }
+      statusEl.innerText = 'Cargando STL...';
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const loader = new THREE.STLLoader();
+          const arrayBuffer = evt.target.result;
+          const geometry = loader.parse(arrayBuffer);
+          // asegurarse de BufferGeometry y formato correcto
+          geometry.computeVertexNormals();
+
+          if (mesh) {
+            scene.remove(mesh);
+            mesh.geometry.dispose();
+            if (mesh.material) mesh.material.dispose();
+          }
+
+          const material = new THREE.MeshPhongMaterial({ color: 0xea580c, specular:0x111111, shininess:80 });
+          mesh = new THREE.Mesh(geometry, material);
+
+          // centrar y ajustar escala si fuera necesario
+          geometry.computeBoundingSphere();
+          if (geometry.boundingSphere) {
+            const center = geometry.boundingSphere.center;
+            mesh.position.set(-center.x, -center.y, -center.z);
+          }
+
+          // opcional: escalar si el modelo es demasiado grande/pequeño (no forzado aquí)
+          scene.add(mesh);
+          dropZone.style.display = 'none';
+          statusEl.innerText = 'STL cargado. Calculando volumen...';
+
+          // calcular volumen real de la malla
+          currentVolume_mm3 = computeMeshVolume(geometry); // mm^3 (ver suposición más abajo)
+          if (!isFinite(currentVolume_mm3) || currentVolume_mm3 <= 0) {
+            statusEl.innerText = 'No se pudo calcular volumen (malla mal orientada o vacía). Usando bounding box como fallback.';
+            geometry.computeBoundingBox();
+            const box = geometry.boundingBox;
+            currentVolume_mm3 = (box.max.x - box.min.x) * (box.max.y - box.min.y) * (box.max.z - box.min.z);
+          } else {
+            statusEl.innerText = 'Volumen calculado correctamente.';
+          }
+
+          // ajustar cámara para ver malla
+          frameModel();
+
+          // actualizar cotización
+          calcularTodo();
+        } catch (err) {
+          console.error(err);
+          statusEl.innerText = 'Error al parsear STL.';
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Centrar / ajustar cámara para que la malla se encuadre
+    function frameModel() {
+      if (!mesh) return;
+      const box = new THREE.Box3().setFromObject(mesh);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const fov = camera.fov * (Math.PI / 180);
+      const cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.5;
+      camera.position.set(0, 0, cameraZ);
+      camera.lookAt(0, 0, 0);
+      controls.update();
+    }
+
+    // Calcula el volumen de una BufferGeometry triangular.
+    // Devuelve mm^3 si los vértices están en mm (común en STLs). Ajusta si tus STLs usan otras unidades.
+    function computeMeshVolume(bufferGeometry) {
+      // Asegurarse de tener un índice y posiciones
+      let geom = bufferGeometry;
+      if (!geom.isBufferGeometry) return 0;
+      const posAttr = geom.attributes.position;
+      if (!posAttr) return 0;
+
+      // Si geometry tiene índice, usarlo; sino tratar posiciones secuenciales
+      const index = geom.index ? geom.index.array : null;
+      const position = posAttr.array;
+      let volume = 0;
+
+      function getVertex(i, target) {
+        target.x = position[i * 3];
+        target.y = position[i * 3 + 1];
+        target.z = position[i * 3 + 2];
+      }
+
+      const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3();
+      if (index) {
+        for (let i = 0; i < index.length; i += 3) {
+          getVertex(index[i], pA);
+          getVertex(index[i + 1], pB);
+          getVertex(index[i + 2], pC);
+          // volume of tetrahedron (0,0,0) - triangle
+          volume += signedTetrahedronVolume(pA, pB, pC);
+        }
+      } else {
+        const triCount = position.length / 9;
+        for (let i = 0; i < triCount; i++) {
+          getVertex(i * 3, pA);
+          getVertex(i * 3 + 1, pB);
+          getVertex(i * 3 + 2, pC);
+          volume += signedTetrahedronVolume(pA, pB, pC);
+        }
+      }
+      return Math.abs(volume); // mm^3
+    }
+
+    function signedTetrahedronVolume(p1, p2, p3) {
+      // V = dot(p1, cross(p2, p3)) / 6
+      return p1.dot(p2.clone().cross(p3)) / 6.0;
+    }
+
+    // Cotización
+    function calcularTodo() {
+      if (!currentVolume_mm3 || currentVolume_mm3 <= 0) {
+        document.getElementById('res-tiempo').innerText = '--';
+        document.getElementById('res-precio').innerText = '--';
+        return;
+      }
+
+      // Supuestos:
+      // - La función computeMeshVolume asume que las coordenadas del STL están en milímetros (mm).
+      // - Convertimos mm^3 a cm^3: 1 cm^3 = 1000 mm^3
+      const volumen_cm3 = currentVolume_mm3 / 1000.0;
+      // Factor de infill (relleno). 0.6 => 60% del volumen sólido
+      const infillFactor = 0.6; // pueden hacer esto configurable
+      const factorResistencia = parseFloat(document.getElementById('resistencia').value);
+
+      // material seleccionado: usar densidad y precio por gramo
+      const matKey = document.getElementById('material').value;
+      const mat = materials[matKey] || materials.pla;
+
+      // Masa aproximada en gramos = volumen_cm3 * densidad_g_cm3 * infill
+      const gramos = volumen_cm3 * mat.density_g_cm3 * infillFactor * factorResistencia;
+
+      // Tiempo estimado: asumir productividad 25g/h (ejemplo AD5X alta velocidad); ajustar según máquina
+      const gramsPerHour = 25; // ajustar según rendimiento real
+      const tiempoHoras = gramos / gramsPerHour;
+
+      // Precio: precioPorGramo * gramos + tiempo/hora * costoHora (puedes añadir costo de máquina)
+      // Aquí usamos precioPorGramoCLP (valor ejemplo). Añade margen multiplicando por 1.0..2.0
+      const pricePerGram = mat.pricePerGramCLP;
+      // Si los valores definidos son muy pequeños, puede interpretarse como CLP por gramo (ajusta)
+      const precioMaterial = gramos * pricePerGram;
+      const costoHoraMaquina = 1500; // CLP por hora de máquina (ejemplo, ajustar)
+      const precioTiempo = tiempoHoras * costoHoraMaquina;
+      const margen = 1.25; // margen comercial
+      const precioFinal = Math.max( Math.round((precioMaterial + precioTiempo) * margen), 1 );
+
+      document.getElementById('res-tiempo').innerText = Math.max(1, Math.ceil(tiempoHoras)) + ' Horas aprox.';
+      document.getElementById('res-precio').innerText = '$' + precioFinal.toLocaleString('es-CL') + ' CLP';
+
+      // Estado detallado (opcional)
+      statusEl.innerText = `Volumen ≈ ${formatNumber(volumen_cm3, 2)} cm³ — Masa ≈ ${formatNumber(gramos, 2)} g — Precio base ${Math.round(precioMaterial).toLocaleString('es-CL')} CLP`;
+    }
+
+    function formatNumber(v, decimals=2) {
+      return Number.parseFloat(v).toFixed(decimals);
+    }
+
+    // Inicializar
+    init3D();
+
+    // Exponer calcularTodo para select onchange si se quiere
+    document.getElementById('resistencia').addEventListener('change', calcularTodo);
+    document.getElementById('material').addEventListener('change', calcularTodo);
+  </script>
+</body>
+</html>
