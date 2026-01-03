@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pro | Estación Maker Calama</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --naranja: #ea580c;
+            --oscuro: #0f172a;
+            --panel: rgba(30, 41, 59, 0.7);
+            --radio: 16px;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--oscuro);
+            color: white;
+            min-height: 100vh;
+        }
+
+        /* Fondo */
+        .main-background {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('https://images.unsplash.com/photo-1631281956016-3cdc1b2fe5fb?q=80&w=2000') center/cover;
+            z-index: -1;
+        }
+
+        /* Navegación */
+        nav {
+            background: rgba(15, 23, 42, 0.95);
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--naranja);
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 0.9rem;
+        }
+
+        .tab-btn.active {
+            background: var(--naranja);
+            border-color: var(--naranja);
+            box-shadow: 0 0 15px rgba(234, 88, 12, 0.4);
+        }
+
+        /* Contenedores */
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+            padding-bottom: 50px;
+        }
+
+        .tab-content { display: none; animation: fadeIn 0.4s; }
+        .tab-content.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .panel {
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border-radius: var(--radio);
+            padding: 25px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 20px;
+        }
+
+        /* Visor 3D */
+        #viewer-container {
+            width: 100%;
+            height: 400px;
+            background: #1e293b;
+            border-radius: 12px;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        /* Galería Genérica */
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: 0.3s;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .card:hover { transform: translateY(-5px); background: rgba(255,255,255,0.1); border-color: var(--naranja); }
+        .card img { width: 100%; height: 200px; object-fit: cover; }
+        .card-info { padding: 15px; text-align: left; }
+        .card-info h4 { margin: 0 0 10px 0; }
+
+        /* Botones de descarga (Estación 3D) */
+        .btn-download {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background: var(--naranja);
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        .btn-download:hover { background: #c2410c; }
+
+        /* Formulario General */
+        .input-group { margin-bottom: 15px; }
+        label { display: block; color: #94a3b8; font-size: 0.8rem; margin-bottom: 5px; }
+        select, input, textarea {
+            width: 100%; padding: 12px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid #475569;
+            color: white; border-radius: 8px;
+            box-sizing: border-box; /* Importante para que el padding no rompa el ancho */
+        }
+
+        .btn-action {
+            background: var(--naranja);
+            color: white; border: none; width: 100%;
+            padding: 15px; border-radius: 10px;
+            font-weight: bold; cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-action:hover { background: #c2410c; }
+
+        .price-tag { font-size: 1.5rem; color: var(--naranja); font-weight: bold; display: block; margin: 10px 0; }
+
+        /* Estilos para el Admin */
+        .admin-section-title {
+            border-bottom: 2px solid #475569; padding-bottom: 10px; margin-top: 30px; margin-bottom: 20px;
+        }
+        .admin-form-box {
+             background:rgba(0,0,0,0.2); padding:20px; border-radius:15px; border: 1px solid rgba(255,255,255,0.05);
+        }
+        .admin-list-item {
+            background:rgba(255,255,255,0.05); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-background"></div>
+
+<nav>
+    <button class="tab-btn active" onclick="openTab('cotizar')">🛠️ Cotizar</button>
+    <button class="tab-btn" onclick="openTab('galeria')">📸 Galería Fotos</button>
+    <button class="tab-btn" onclick="openTab('estacion-3d')">🚀 Estación 3D</button> <button class="tab-btn" onclick="openTab('sitios')">🌐 Sitios STL</button>
+    <button class="tab-btn" onclick="openTab('admin')">🔐 Admin</button>
+</nav>
+
+<div class="container">
+    
+    <section id="cotizar" class="tab-content active">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+            <div class="panel">
+                <h3>Previsualización 3D</h3>
+                <div id="viewer-container" onclick="document.getElementById('file-input').click()">
+                     <div id="loader" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); color:var(--naranja); font-weight:bold; background:rgba(0,0,0,0.8); padding:10px 20px; border-radius:20px;">PROCESANDO... ⚙️</div>
+                    <div id="placeholder" style="text-align:center; padding-top: 180px; color: #94a3b8;">
+                        📂 Haz clic para cargar archivo STL
+                    </div>
+                </div>
+                <input type="file" id="file-input" accept=".stl" style="display:none">
+                <p id="vol-text" style="color:#94a3b8; margin-top:15px; font-weight: bold;">Volumen: -- cm³ | Peso estimado: -- g</p>
+            </div>
+
+            <div class="panel">
+                <h3>Configuración AD5X</h3>
+                <div class="input-group">
+                    <label>Material (Densidad g/cm³)</label>
+                    <select id="material" onchange="calcular()">
+                        <option value="1.24">PLA Premium (1.24)</option>
+                        <option value="1.27">PETG Resistente (1.27)</option>
+                        <option value="1.21">TPU Flexible (1.21)</option>
+                        <option value="1.05">ABS/ASA (1.05)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Colores (Sistema AMS)</label>
+                    <select id="colores" onchange="calcular()">
+                        <option value="1">1 Color (Base)</option>
+                        <option value="1.3">2 Colores (+30%)</option>
+                        <option value="1.6">4 Colores (+60%)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Moneda de Pago</label>
+                    <select id="moneda" onchange="calcular()">
+                        <option value="CLP">Peso Chileno (CLP)</option>
+                        <option value="ARS">Peso Argentino (ARS)</option>
+                        <option value="BOB">Boliviano (BOB)</option>
+                        <option value="USD">Dólar (USD)</option>
+                    </select>
+                </div>
+
+                <div style="text-align: center; border-top: 1px solid #475569; margin-top: 20px; padding-top: 20px;">
+                    <span id="precio-final" class="price-tag">$0</span>
+                    <button class="btn-action" onclick="enviarWA()">PEDIR POR WHATSAPP</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="galeria" class="tab-content">
+        <div class="panel">
+            <h3>Nuestros Trabajos Reales</h3>
+            <div class="grid-cards" id="container-galeria"></div>
+        </div>
+    </section>
+
+    <section id="estacion-3d" class="tab-content">
+        <div class="panel" style="border-color: var(--naranja);">
+            <h3>🚀 Diseños Exclusivos Estación Maker</h3>
+            <p>Descarga modelos listos para imprimir, diseñados o seleccionados por nosotros.</p>
+            <br>
+            <div class="grid-cards" id="container-estacion3d">
+                <p style="color:#94a3b8; grid-column: 1 / -1; text-align: center;">Cargando diseños...</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="sitios" class="tab-content">
+        <div class="panel">
+            <h3>Busca tus diseños aquí</h3>
+            <div class="grid-cards">
+                <a href="https://www.printables.com" target="_blank" style="text-decoration:none">
+                    <div class="card-info panel" style="background: #fb923c; color: white; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+                        <h2 style="margin:0;">Printables</h2>
+                        <p>Excelente calidad y comunidad de Prusa.</p>
+                    </div>
+                </a>
+                <a href="https://makerworld.com" target="_blank" style="text-decoration:none">
+                    <div class="card-info panel" style="background: #16a34a; color: white; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+                        <h2 style="margin:0;">MakerWorld</h2>
+                        <p>Diseños optimizados para Bambu Lab (AD5X compatible).</p>
+                    </div>
+                </a>
+                <a href="https://www.thingiverse.com" target="_blank" style="text-decoration:none">
+                    <div class="card-info panel" style="background: #3b82f6; color: white; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+                        <h2 style="margin:0;">Thingiverse</h2>
+                        <p>El repositorio clásico más grande.</p>
+                    </div>
+                </a>
+                <a href="https://cults3d.com" target="_blank" style="text-decoration:none">
+                    <div class="card-info panel" style="background: #8b5cf6; color: white; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+                        <h2 style="margin:0;">Cults3D</h2>
+                        <p>Diseños premium y artísticos.</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section id="admin" class="tab-content">
+        <div class="panel" id="login-admin" style="max-width: 400px; margin: 50px auto;">
+            <h3>🔐 Acceso Administrativo</h3>
+            <input type="password" id="pass" placeholder="Contraseña" style="margin-bottom: 10px;">
+            <button class="btn-action" onclick="checkAdmin()">Entrar</button>
+        </div>
+
+        <div class="panel" id="panel-control" style="display:none">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+                <h2 style="margin:0; color: var(--naranja);">Panel de Control</h2>
+                <button onclick="cerrarSesion()" style="background:#ef4444; border:none; color:white; padding:8px 15px; border-radius:5px; cursor:pointer; font-weight: bold;">Cerrar Sesión X</button>
+            </div>
+
+            <h3 class="admin-section-title">📸 Gestor: Galería de Fotos (Trabajos)</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                <div class="admin-form-box">
+                    <h4>Agregar Nuevo Trabajo Realizado</h4>
+                    <div class="input-group">
+                        <input type="text" id="new-title-foto" placeholder="Título (ej: Soporte Audífonos)">
+                    </div>
+                    <div class="input-group">
+                        <input type="text" id="new-img-foto" placeholder="URL Imagen (Click derecho -> Copiar dirección imagen)">
+                    </div>
+                    <div class="input-group">
+                        <input type="number" id="new-price-foto" placeholder="Precio (ej: 5000)">
+                    </div>
+                    <button class="btn-action" onclick="agregarFoto()">➕ Agregar a Galería</button>
+                </div>
+                
+                <div>
+                    <h4>Mis Fotos Agregadas</h4>
+                    <div id="lista-admin-fotos" style="display:flex; flex-direction:column;">
+                        </div>
+                </div>
+            </div>
+
+            <h3 class="admin-section-title" style="color: var(--naranja);">🚀 Gestor: Estación 3D (Descargas)</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                <div class="admin-form-box" style="border-color: var(--naranja);">
+                    <h4>Agregar Nuevo Diseño Descargable</h4>
+                    <div class="input-group">
+                        <input type="text" id="new-title-stl" placeholder="Título del Diseño">
+                    </div>
+                    <div class="input-group">
+                        <textarea id="new-desc-stl" placeholder="Pequeña descripción..." rows="3"></textarea>
+                    </div>
+                    <div class="input-group">
+                        <input type="text" id="new-img-stl" placeholder="URL Imagen de portada">
+                    </div>
+                    <div class="input-group">
+                        <input type="text" id="new-link-stl" placeholder="URL de Descarga (Drive, Mega, Printables...)">
+                    </div>
+                    <button class="btn-action" onclick="agregarSTL()">🚀 Publicar Diseño</button>
+                </div>
+
+                <div>
+                    <h4>Mis Diseños Publicados</h4>
+                    <div id="lista-admin-stl" style="display:flex; flex-direction:column;">
+                         </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+</div>
+
+<script>
+    // --- LÓGICA DE NAVEGACIÓN ---
+    function openTab(id) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        // Encontrar el botón que corresponde a este ID y activarlo
+        const btn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(id));
+        if(btn) btn.classList.add('active');
+
+        // Corrección para el visor 3D si estaba oculto
+        if(id === 'cotizar' && camera && renderer) {
+            setTimeout(() => {
+                const container = document.getElementById('viewer-container');
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            }, 100);
+        }
+    }
+
+    function checkAdmin() {
+        // ⚠️ IMPORTANTE: Esto es inseguro para producción, solo para prototipo.
+        if(document.getElementById('pass').value === 'maker123') {
+            document.getElementById('login-admin').style.display = 'none';
+            document.getElementById('panel-control').style.display = 'block';
+            // Cargar las listas del admin al entrar
+            cargarGalería(); 
+            cargarEstacion3D();
+        } else { alert('Contraseña incorrecta'); }
+    }
+
+    function cerrarSesion() {
+        document.getElementById('panel-control').style.display = 'none';
+        document.getElementById('login-admin').style.display = 'block';
+        document.getElementById('pass').value = '';
+    }
+
+    // --- LÓGICA 3D Y COSTOS (Mejorada con pesos) ---
+    let scene, camera, renderer, mesh, controls;
+    const TASAS = { CLP: 1, ARS: 1.25, BOB: 0.0075, USD: 0.0011 };
+    // Costo base operativo por impresión (luz, desgaste, tiempo inicial)
+    const BASE_OPERATIVA = 2500; 
+    // Precio de venta por gramo (ajusta estos valores según tu negocio)
+    const PRECIO_VENTA_GRAMO = 40; 
+
+    let volumenActual = 0;
+    let pesoActual = 0;
+
+    function init3D() {
+        scene = new THREE.Scene();
+        // Cámara más lejana para objetos grandes
+        camera = new THREE.PerspectiveCamera(45, 1, 0.1, 2000); 
+        camera.position.set(200, 200, 200);
+        
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        const container = document.getElementById('viewer-container');
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        // Iluminación mejorada
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const light1 = new THREE.DirectionalLight(0xffffff, 0.8);
+        light1.position.set(1, 1, 1);
+        scene.add(light1);
+        const light2 = new THREE.DirectionalLight(0xffffff, 0.5);
+        light2.position.set(-1, -0.5, -1);
+        scene.add(light2);
+        
+        animate();
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if(controls) controls.update();
+        if(renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    document.getElementById('file-input').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if(!file) return;
+        
+        document.getElementById('placeholder').style.display = 'none';
+        document.getElementById('loader').style.display = 'block';
+
+        setTimeout(() => {
+            if(!renderer) init3D();
+
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                try {
+                    const loader = new THREE.STLLoader();
+                    const geometry = loader.parse(ev.target.result);
+                    if(mesh) scene.remove(mesh);
+                    
+                    // Material Naranja Maker
+                    const material = new THREE.MeshPhongMaterial({
+                        color: 0xea580c, 
+                        specular: 0x555555,
+                        shininess: 30
+                    });
+                    mesh = new THREE.Mesh(geometry, material);
+                    
+                    // Centrar y ajustar escala
+                    geometry.center();
+                    const box = new THREE.Box3().setFromObject(mesh);
+                    const size = box.getSize(new THREE.Vector3());
+                    // Si es muy pequeño (seguramente en metros), convertir a mm
+                    if(size.length() < 5) {
+                        mesh.scale.set(1000, 1000, 1000);
+                        geometry.center(); 
+                    }
+                    
+                    scene.add(mesh);
+                    
+                    // Re-calcular bounding box después de escalar
+                    const boxFinal = new THREE.Box3().setFromObject(mesh);
+                    const sizeFinal = boxFinal.getSize(new THREE.Vector3());
+                    const maxDim = Math.max(sizeFinal.x, sizeFinal.y, sizeFinal.z);
+                    
+                    // Ajustar cámara dinámicamente
+                    camera.position.set(maxDim*1.5, maxDim*1.5, maxDim*1.5);
+                    camera.lookAt(0,0,0);
+                    controls.target.set(0,0,0);
+
+                    // Cálculo de Volumen (Metodología de triángulos firmada)
+                    let vol = 0;
+                    const pos = geometry.attributes.position;
+                    if(pos) {
+                        for (let i = 0; i < pos.count; i += 3) {
+                            let v1 = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+                            let v2 = new THREE.Vector3(pos.getX(i+1), pos.getY(i+1), pos.getZ(i+1));
+                            let v3 = new THREE.Vector3(pos.getX(i+2), pos.getY(i+2), pos.getZ(i+2));
+                            // Aplicar escala si se usó
+                            v1.multiply(mesh.scale); v2.multiply(mesh.scale); v3.multiply(mesh.scale);
+                            vol += v1.dot(v2.cross(v3)) / 6.0;
+                        }
+                    }
+                    // Convertir mm³ a cm³ (dividir por 1000)
+                    volumenActual = Math.abs(vol) / 1000;
+                    
+                    calcular();
+                } catch (err) {
+                    alert("Error al leer el STL. Asegúrate que sea un archivo válido.");
+                    console.error(err);
+                } finally {
+                     document.getElementById('loader').style.display = 'none';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }, 100); // Pequeño delay para que el loader aparezca
+    });
+
+    function calcular() {
+        if(volumenActual === 0) return;
+        
+        const densidad = parseFloat(document.getElementById('material').value);
+        const multiplicadorColor = parseFloat(document.getElementById('colores').value);
+        const moneda = document.getElementById('moneda').value;
+
+        // 1. Calcular Peso (Volumen x Densidad)
+        pesoActual = volumenActual * densidad;
+        document.getElementById('vol-text').innerHTML = 
+            `Volumen: ${volumenActual.toFixed(1)} cm³ | <b>Peso estimado: ${pesoActual.toFixed(1)} g</b>`;
+
+        // 2. Calcular Costo en CLP
+        // Fórmula: (Peso * PrecioVentaGramo * MultiplicadorComplejidad) + BaseOperativa
+        let totalCLP = (pesoActual * PRECIO_VENTA_GRAMO * multiplicadorColor) + BASE_OPERATIVA;
+        
+        // Redondear a 100 pesos más cercano (opcional, estético para Chile)
+        totalCLP = Math.ceil(totalCLP / 100) * 100;
+
+        // 3. Convertir divisa
+        let final = totalCLP * TASAS[moneda];
+
+        // Formatear salida
+        let formatOpts = moneda === 'USD' ? {style: 'currency', currency: 'USD'} : {maximumFractionDigits: 0};
+        document.getElementById('precio-final').innerText = final.toLocaleString('es-' + moneda.slice(0,2), formatOpts) + (moneda !== 'USD' ? ' '+moneda : '');
+    }
+
+    function enviarWA() {
+        if(pesoActual <= 0) { alert("Primero carga un archivo STL"); return; }
+        const precio = document.getElementById('precio-final').innerText;
+        const materialTxt = document.getElementById('material').options[document.getElementById('material').selectedIndex].text;
+        const msg = encodeURIComponent(`¡Hola! Coticé un archivo STL en su web.\n\n📄 Detalles:\n- Peso est: ${pesoActual.toFixed(1)}g\n- Material: ${materialTxt}\n- Precio Estimado: ${precio}\n\n¿Les puedo enviar el archivo para confirmar?`);
+        window.open(`https://wa.me/56949924152?text=${msg}`);
+    }
+
+    window.onresize = function() {
+        if(renderer && camera && document.getElementById('cotizar').classList.contains('active')) {
+            const container = document.getElementById('viewer-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+    };
+
+    // ==============================================================
+    // === GESTIÓN DE CONTENIDO DINÁMICO (ADMIN + LOCALSTORAGE) ===
+    // ==============================================================
+
+    // --- A) GESTIÓN DE GALERÍA DE FOTOS ---
+    
+    // Datos fijos iniciales (ejemplos)
+    const fotosBase = [
+        { title: "Engrane Industrial", img: "https://images.unsplash.com/photo-1581092162384-8987c1d64718?q=80&w=500", price: 8500 },
+        { title: "Figura Articulada", img: "https://images.unsplash.com/photo-1535223289827-42f1e9919769?q=80&w=500", price: 12000 }
+    ];
+
+    function cargarGalería() {
+        const containerPublico = document.getElementById('container-galeria');
+        const containerAdmin = document.getElementById('lista-admin-fotos');
+        
+        const personalizados = JSON.parse(localStorage.getItem('misFotos')) || [];
+        const todos = [...fotosBase, ...personalizados];
+
+        // Renderizar Público
+        containerPublico.innerHTML = '';
+        todos.forEach(p => {
+            containerPublico.innerHTML += `
+                <div class="card">
+                    <img src="${p.img}" alt="${p.title}" onerror="this.src='https://via.placeholder.com/300?text=Sin+Imagen'">
+                    <div class="card-info">
+                        <h4>${p.title}</h4>
+                        <p class="price-tag" style="font-size: 1.2rem;">$${parseInt(p.price).toLocaleString('es-CL')} CLP</p>
+                    </div>
+                </div>`;
+        });
+
+        // Renderizar Admin Lista
+        containerAdmin.innerHTML = personalizados.length === 0 ? '<p style="color:#94a3b8;">Sin fotos personalizadas.</p>' : '';
+        personalizados.forEach((p, index) => {
+            containerAdmin.innerHTML += `
+                <div class="admin-list-item">
+                    <span>📷 ${p.title} (${p.price})</span>
+                    <button onclick="borrarFoto(${index})" style="background:#ef4444; border:none; color:white; px:10px; border-radius:3px; cursor:pointer;">🗑️</button>
+                </div>`;
+        });
+    }
+
+    function agregarFoto() {
+        const title = document.getElementById('new-title-foto').value;
+        const img = document.getElementById('new-img-foto').value;
+        const price = document.getElementById('new-price-foto').value;
+
+        if(!title || !img || !price) { alert("Completa los campos de la foto"); return; }
+
+        const actuales = JSON.parse(localStorage.getItem('misFotos')) || [];
+        actuales.push({ title, img, price });
+        localStorage.setItem('misFotos', JSON.stringify(actuales));
+
+        document.getElementById('new-title-foto').value = '';
+        document.getElementById('new-img-foto').value = '';
+        document.getElementById('new-price-foto').value = '';
+        cargarGalería();
+    }
+
+    function borrarFoto(index) {
+        if(!confirm("¿Borrar esta foto?")) return;
+        const actuales = JSON.parse(localStorage.getItem('misFotos')) || [];
+        actuales.splice(index, 1);
+        localStorage.setItem('misFotos', JSON.stringify(actuales));
+        cargarGalería();
+    }
+
+    // --- B) GESTIÓN DE ESTACIÓN 3D (DESCARGAS) ---
+
+    function cargarEstacion3D() {
+        const containerPublico = document.getElementById('container-estacion3d');
+        const containerAdmin = document.getElementById('lista-admin-stl');
+        
+        const descargas = JSON.parse(localStorage.getItem('misDescargas')) || [];
+
+        // Renderizar Público
+        if(descargas.length === 0) {
+            containerPublico.innerHTML = '<p style="color:#94a3b8; grid-column: 1 / -1; text-align: center;">Pronto subiremos diseños increíbles. ¡Vuelve luego!</p>';
+        } else {
+            containerPublico.innerHTML = '';
+            descargas.forEach(d => {
+                containerPublico.innerHTML += `
+                    <div class="card" style="border-color: var(--naranja);">
+                        <img src="${d.img}" alt="${d.title}" onerror="this.src='https://via.placeholder.com/300?text=Preview+3D'">
+                        <div class="card-info" style="display:flex; flex-direction:column; height: calc(100% - 200px);">
+                            <h4 style="color:var(--naranja);">${d.title}</h4>
+                            <p style="color:#ccc; font-size:0.9rem; flex-grow: 1;">${d.desc}</p>
+                            <a href="${d.link}" target="_blank" class="btn-download">💾 DESCARGAR DISEÑO</a>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        // Renderizar Admin Lista
+        containerAdmin.innerHTML = descargas.length === 0 ? '<p style="color:#94a3b8;">No has publicado diseños.</p>' : '';
+        descargas.forEach((d, index) => {
+            containerAdmin.innerHTML += `
+                <div class="admin-list-item">
+                    <span>🚀 ${d.title}</span>
+                    <button onclick="borrarSTL(${index})" style="background:#ef4444; border:none; color:white; px:10px; border-radius:3px; cursor:pointer;">🗑️</button>
+                </div>`;
+        });
+    }
+
+    function agregarSTL() {
+        const title = document.getElementById('new-title-stl').value;
+        const desc = document.getElementById('new-desc-stl').value;
+        const img = document.getElementById('new-img-stl').value;
+        const link = document.getElementById('new-link-stl').value;
+
+        if(!title || !desc || !img || !link) { alert("Completa todos los campos del diseño"); return; }
+
+        const actuales = JSON.parse(localStorage.getItem('misDescargas')) || [];
+        actuales.push({ title, desc, img, link });
+        localStorage.setItem('misDescargas', JSON.stringify(actuales));
+
+        // Limpiar formulario
+        document.getElementById('new-title-stl').value = '';
+        document.getElementById('new-desc-stl').value = '';
+        document.getElementById('new-img-stl').value = '';
+        document.getElementById('new-link-stl').value = '';
+        
+        cargarEstacion3D();
+        alert("¡Diseño publicado con éxito!");
+    }
+
+    function borrarSTL(index) {
+        if(!confirm("¿Dejar de publicar este diseño?")) return;
+        const actuales = JSON.parse(localStorage.getItem('misDescargas')) || [];
+        actuales.splice(index, 1);
+        localStorage.setItem('misDescargas', JSON.stringify(actuales));
+        cargarEstacion3D();
+    }
+
+    // Inicializar todo al cargar la página
+    window.addEventListener('load', function() {
+        cargarGalería();
+        cargarEstacion3D();
+        // Activar la primera pestaña correctamente
+        const activeBtn = document.querySelector('.tab-btn.active');
+        if(activeBtn) {
+             const tabId = activeBtn.getAttribute('onclick').replace("openTab('",'').replace("')",'');
+             document.getElementById(tabId).classList.add('active');
+        }
+    });
+
+</script>
+
+</body>
+</html>
